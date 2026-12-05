@@ -80,6 +80,28 @@ def women_groups(official,panels,get):
     return G
 G.update(women_groups(official,panels,get))
 G={k:v for k,v in G.items() if v['rounds'] and any(r for r in v['rounds'])}
+def annotate(groups,now=None):
+    import datetime as _d
+    now=now or _d.date.today()
+    for k,g in groups.items():
+        ds=sorted(m['date'] for r in g['rounds'] for m in r if m.get('date'))
+        g['season']='2026-27';g['stale']=False
+        if ds:
+            y,mo=int(ds[-1][:4]),int(ds[-1][5:7])
+            g['season']='%d-%02d'%((y,(y+1)%100) if mo>=7 else (y-1,y%100))
+            if (now-_d.date.fromisoformat(ds[-1])).days>60 and not any(m['hs'] is None for r in g['rounds'] for m in r): g['stale']=True
+    w=[g for k,g in groups.items() if k in('wd1','wd2')]
+    if any(g['stale'] for g in w):
+        for k,g in groups.items():
+            if k[0]=='w' and k not in('wd1','wd2'):
+                if not any(m.get('date') for r in g['rounds'] for m in r): g['stale']=True;g['season']='2025-26'
+annotate(G)
+LOGO_OVR={'UTS':'assets/logos/uts.png'}
+for g in G.values():
+    for rd in g['rounds']:
+        for m in rd:
+            if m['home'] in LOGO_OVR: m['hl']=LOGO_OVR[m['home']]
+            if m['away'] in LOGO_OVR: m['al']=LOGO_OVR[m['away']]
 old=json.load(open('data.json')) if os.path.exists('data.json') else {}
 if old.get('groups')!=G and G:
     json.dump(dict(updated=datetime.datetime.utcnow().isoformat()+'Z',groups=G),open('data.json','w'),ensure_ascii=False,separators=(',',':'))
