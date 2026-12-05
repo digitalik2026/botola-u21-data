@@ -61,6 +61,24 @@ for k,f in jobs:
 for y in('u15','u16','u17','u18'):
     try: G.update(youth(y))
     except Exception as e: print('FAIL',y,e)
+FB='https://fufem.gestfootball.com'
+def women_groups(official,panels,get):
+    G={}
+    for k,(rid,pid) in {'wd1':('resultats-feminin-d1','programme-feminin-d1'),'wd2':('resultats-feminin-d2','programme-feminin-d2')}.items():
+        try: G[k]=official(FB,rid,pid)
+        except Exception as e: print('FAIL',k,e)
+    for pre,page,nm in [('wam','programmes-resultats-feminin-amateur',None),('wu19','programmes-resultats-feminin-u19',None),('wu16','programmes-resultats-feminin-u16',None),('wu17','programmes-resultats-feminin-u17',None)]:
+        try:
+            t=get(f'{FB}/fr/{page}/')
+            pos=[(m.start(),m.group(1).strip()) for m in re.finditer(r'vc_custom_heading[^>]*>([^<]*)</h2>',t)]
+            for i,(a,n) in enumerate(pos):
+                b=pos[i+1][0] if i+1<len(pos) else len(t)
+                r=[x for x in panels(t[a:b],'res') if x]
+                key=pre+'-'+n.lower().replace('groupe ','g').replace(' ','')
+                if r: G[key]=dict(rounds=r,table=[])
+        except Exception as e: print('FAIL',pre,e)
+    return G
+G.update(women_groups(official,panels,get))
 G={k:v for k,v in G.items() if v['rounds'] and any(r for r in v['rounds'])}
 old=json.load(open('data.json')) if os.path.exists('data.json') else {}
 if old.get('groups')!=G and G:
