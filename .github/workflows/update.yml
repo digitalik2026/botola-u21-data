@@ -1,27 +1,34 @@
 name: update-data
 on:
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: update-data
   cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 320
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Fetch official feeds
-        run: python scrape_official.py
-      - name: Commit if changed
+      - name: Refresh every 10 minutes, then restart itself
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
-          git add data.json
-          git diff --cached --quiet || (git commit -m "data update" && git push)
+          for i in $(seq 1 28); do
+            python scrape_official.py || echo "scrape failed"
+            git add data.json
+            git diff --cached --quiet || (git commit -m "data update" && git pull --rebase -q && git push -q) || echo "push failed"
+            [ "$i" = 27 ] && gh workflow run update.yml --ref main || true
+            [ "$i" = 28 ] && break
+            sleep 600
+          done
